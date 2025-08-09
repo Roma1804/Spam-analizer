@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Класифікатор спаму та шахрайства</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-gray-800 rounded-xl shadow-2xl p-8">
+        <h1 class="text-3xl font-bold text-center text-blue-400 mb-6">Класифікатор спаму та шахрайства</h1>
+        <div class="form-container">
+            <form id="emailForm">
+                <textarea id="emailText" name="email_text" class="w-full h-40 p-4 bg-gray-700 text-gray-100 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Введіть текст електронного листа..." required></textarea>
+                <button id="analyzeBtn" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition duration-300" type="submit">Аналізувати</button>
+                <div id="loader" class="loader hidden mx-auto"></div>
+            </form>
+            <div id="error" class="mt-6 hidden">
+                <div class="p-4 bg-red-900 text-red-200 rounded-lg fade-in"></div>
+            </div>
+            <div id="result" class="mt-6 hidden">
+                <div class="p-4 bg-gray-700 rounded-lg fade-in">
+                    <p><strong>Текст листа:</strong> <span id="resultText"></span></p>
+                    <p><strong>Спам:</strong> <span id="spamResult"></span> (<span id="spamProb"></span>)</p>
+                    <p><strong>Шахрайство:</strong> <span id="fraudResult"></span> (<span id="fraudProb"></span>)</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.getElementById("emailForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const emailText = document.getElementById("emailText").value.trim();
+            console.log("Надсилаємо текст:", emailText);
+            const resultDiv = document.getElementById("result");
+            const errorDiv = document.getElementById("error");
+            const loader = document.getElementById("loader");
+            const analyzeBtn = document.getElementById("analyzeBtn");
+            const emailInput = document.getElementById("emailText");
+
+            resultDiv.classList.add("hidden");
+            errorDiv.classList.add("hidden");
+            loader.classList.remove("hidden");
+            analyzeBtn.disabled = true;
+
+            try {
+                const response = await fetch("/predict", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Cache-Control": "no-cache"
+                    },
+                    cache: "no-store",
+                    body: JSON.stringify({ email_text: emailText })
+                });
+                const data = await response.json();
+                console.log("Отримано відповідь:", data);
+
+                loader.classList.add("hidden");
+                analyzeBtn.disabled = false;
+
+                if (response.ok) {
+                    document.getElementById("resultText").textContent = data.email_text;
+                    document.getElementById("spamResult").textContent = data.is_spam ? "Так" : "Ні";
+                    document.getElementById("spamResult").className = data.is_spam ? "text-red-400" : "text-green-400";
+                    document.getElementById("spamProb").textContent = (data.spam_prob * 100).toFixed(2) + "%";
+                    document.getElementById("fraudResult").textContent = data.is_fraud ? "Так" : "Ні";
+                    document.getElementById("fraudResult").className = data.is_fraud ? "text-red-400" : "text-green-400";
+                    document.getElementById("fraudProb").textContent = (data.fraud_prob * 100).toFixed(2) + "%";
+                    resultDiv.classList.remove("hidden");
+                    emailInput.value = "";
+                } else {
+                    errorDiv.querySelector("div").textContent = data.error;
+                    errorDiv.classList.remove("hidden");
+                    emailInput.value = "";
+                }
+            } catch (err) {
+                console.error("Помилка запиту:", err);
+                loader.classList.add("hidden");
+                analyzeBtn.disabled = false;
+                errorDiv.querySelector("div").textContent = "Помилка обробки запиту";
+                errorDiv.classList.remove("hidden");
+                emailInput.value = "";
+            }
+        });
+    </script>
+</body>
+</html>
